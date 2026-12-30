@@ -1,0 +1,11 @@
+stratum_id,stratum_label,mmt_c,cold_af_pct,cold_af_ci_lo,cold_af_ci_hi,cold_deaths_yr,total_deaths_yr,cold_af_nocovid_pct,cold_af_df8_pct
+all_cause,All-Cause Total,21.41,6.206,4.321,7.806,7233.0,116544.4,6.547,3.443
+age_lt65,Age < 65 years,15.71,3.905,2.773,4.999,646.8,16564.0,4.822,2.396
+age_65_74,Age 65 - 74 years,15.01,3.786,2.858,4.725,640.2,16909.7,3.631,2.604
+age_75_84,Age 75 - 84 years,21.51,7.513,4.984,10.046,2515.4,33480.6,7.925,3.27
+age_85p,Age >= 85 years,21.41,7.012,4.552,9.234,3477.4,49590.1,7.359,4.16
+age_65p,Age >= 65 years,21.41,6.596,4.732,8.338,6594.6,99980.3,6.871,3.605
+natural,Natural Causes,21.51,6.18,4.444,7.838,6382.0,103269.1,6.525,3.332
+external_neg_ctrl,External Causes (Negative Control),26.51,9.208,-18.331,30.221,128.1,1391.7,9.649,22.28
+hospital,In-Hospital Deaths,15.11,5.159,4.606,5.669,3813.4,73915.2,5.14,3.256
+home_erpi,Home & Residential Care (ERPI),21.61,9.195,6.668,11.658,3872.4,42112.5,8.868,3.745

@@ -1,0 +1,112 @@
+{
+  "blup_prior_circularity_audit": {
+    "mean_blup_shrinkage_frac": 0.9924,
+    "min_blup_shrinkage_frac": 0.986,
+    "max_blup_shrinkage_frac": 0.996,
+    "r2_explained_purely_by_stage1_priors": 0.8354
+  },
+  "hospital_certification_transfer_audit": {
+    "r_cert_ratio_vs_median_income": 0.113,
+    "r_cert_ratio_vs_gini": 0.2709,
+    "top_inflated_tertiary_hubs": [
+      {
+        "uls_rank": 40,
+        "uls": "ULS São José",
+        "sico_cert_deaths_yr": 5165.777561129848,
+        "res_allcause_deaths_yr": 3187.4,
+        "cert_to_residence_ratio": 1.621,
+        "median_income_2024_eur": 16278.0
+      },
+      {
+        "uls_rank": 11,
+        "uls": "ULS Oeste",
+        "sico_cert_deaths_yr": 3856.9445299325466,
+        "res_allcause_deaths_yr": 2864.7,
+        "cert_to_residence_ratio": 1.346,
+        "median_income_2024_eur": 12144.5
+      },
+      {
+        "uls_rank": 21,
+        "uls": "ULS Médio Tejo",
+        "sico_cert_deaths_yr": 3107.935655564924,
+        "res_allcause_deaths_yr": 2573.5,
+        "cert_to_residence_ratio": 1.208,
+        "median_income_2024_eur": 12601.0
+      },
+      {
+        "uls_rank": 1,
+        "uls": "ULS Tâmega e Sousa",
+        "sico_cert_deaths_yr": 4385.001791736931,
+        "res_allcause_deaths_yr": 4027.2,
+        "cert_to_residence_ratio": 1.089,
+        "median_income_2024_eur": 10754.6
+      },
+      {
+        "uls_rank": 14,
+        "uls": "ULS Castelo Branco",
+        "sico_cert_deaths_yr": 1724.4665893760541,
+        "res_allcause_deaths_yr": 1611.3,
+        "cert_to_residence_ratio": 1.07,
+        "median_income_2024_eur": 12185.6
+      },
+      {
+        "uls_rank": 34,
+        "uls": "ULS São João",
+        "sico_cert_deaths_yr": 3262.3045952782463,
+        "res_allcause_deaths_yr": 3050.5,
+        "cert_to_residence_ratio": 1.069,
+        "median_income_2024_eur": 13850.8
+      }
+    ],
+    "top_deflated_commuter_uls": [
+      {
+        "uls_rank": 22,
+        "uls": "ULS Região de Leiria",
+        "sico_cert_deaths_yr": 2793.962320826307,
+        "res_allcause_deaths_yr": 4145.2,
+        "cert_to_residence_ratio": 0.674,
+        "median_income_2024_eur": 12803.1
+      },
+      {
+        "uls_rank": 41,
+        "uls": "ULS Lisboa Ocidental",
+        "sico_cert_deaths_yr": 3812.489354974705,
+        "res_allcause_deaths_yr": 4971.8,
+        "cert_to_residence_ratio": 0.767,
+        "median_income_2024_eur": 16768.9
+      },
+      {
+        "uls_rank": 32,
+        "uls": "ULS Loures / Odivelas",
+        "sico_cert_deaths_yr": 2479.9889860876897,
+        "res_allcause_deaths_yr": 3134.5,
+        "cert_to_residence_ratio": 0.791,
+        "median_income_2024_eur": 13341.1
+      },
+      {
+        "uls_rank": 30,
+        "uls": "ULS Baixo Mondego",
+        "sico_cert_deaths_yr": 1293.0496732715008,
+        "res_allcause_deaths_yr": 1397.8,
+        "cert_to_residence_ratio": 0.925,
+        "median_income_2024_eur": 13173.2
+      },
+      {
+        "uls_rank": 4,
+        "uls": "ULS Alto Ave",
+        "sico_cert_deaths_yr": 2168.710370994941,
+        "res_allcause_deaths_yr": 2299.2,
+        "cert_to_residence_ratio": 0.943,
+        "median_income_2024_eur": 11414.8
+      },
+      {
+        "uls_rank": 28,
+        "uls": "ULS Santo António",
+        "sico_cert_deaths_yr": 3045.4951517706577,
+        "res_allcause_deaths_yr": 3178.5,
+        "cert_to_residence_ratio": 0.958,
+        "median_income_2024_eur": 13082.3
+      }
+    ]
+  }
+}

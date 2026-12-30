@@ -1,0 +1,24 @@
+# Virtual environment & Python cache
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+
+# Raw large caches & secrets
+data/raw/
+.env
+*.env
+
+# Manuscript drafts & submission bundles (keep public repo strictly code + aggregate open data)
+manuscript/
+*.docx
+*Cover Letter*
+*.tmp
+
+# OS / IDE clutter
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
