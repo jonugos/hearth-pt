@@ -266,11 +266,20 @@ def build_parish_and_uls_geography() -> Tuple[pd.DataFrame, gpd.GeoDataFrame, Di
     uls_gdf["geometry"] = uls_gdf.geometry.buffer(0)
     assert len(uls_gdf) == 41 and uls_gdf.geometry.isna().sum() == 0
 
-    # Gentle simplify in degrees (0.0015 deg ~ 150m) for crisp fast publication rendering
+    # Gentle simplify in degrees (0.0012 deg ~ 130m) for crisp fast publication rendering
     uls_gdf_export = uls_gdf.copy()
     uls_gdf_export["geometry"] = uls_gdf_export.geometry.simplify(0.0012, preserve_topology=True)
     uls_gdf_export.to_file(PROC_DIR / "uls_41_boundaries.geojson", driver="GeoJSON")
-    print(f"   [OK] Dissolved 3,092 parishes (308 DICOs) -> 41 ULS boundaries saved to data/processed/uls_41_boundaries.geojson")
+
+    # Also dissolve cleanly to all 308 municipalities (DICO) for primary municipal choropleths
+    mun_gdf = gdf_clean.dissolve(
+        by="DICO",
+        aggfunc={"POP_2021": "sum", "AREA_KM2": "sum", "uls": "first", "macro_region": "first"},
+    ).reset_index()
+    mun_gdf["geometry"] = mun_gdf.geometry.buffer(0).simplify(0.0010, preserve_topology=True)
+    assert len(mun_gdf) == 308 and mun_gdf.geometry.isna().sum() == 0
+    mun_gdf.to_file(PROC_DIR / "municipalities_308_boundaries.geojson", driver="GeoJSON")
+    print(f"   [OK] Dissolved 3,092 parishes -> 308 municipal & 41 ULS boundaries saved to data/processed/")
 
     parish_df = pd.DataFrame(gdf.drop(columns=["geometry"]))
     return parish_df, uls_gdf, muns_308
@@ -806,8 +815,39 @@ def main() -> None:
     proj_2040 = fetch_ine_2040_elderly_projection()
     clim_df = compute_climate_metrics()
 
-    # 3. Build 308-municipality panel (for MAUP & longitudinal 2018 - 2024 Gini Paradox validation)
+    # 3. Build 308-municipality panel (primary scale: exact parish POP_2021, INE 0008273 age pop, ERA5+lapse climate)
     print("3. Harmonizing 308-municipality panel and 41-ULS parish-weighted panel...")
+    dico_pop_parish = parish_df.groupby("DICO")["POP_2021"].sum().to_dict()
+    dico_area_parish = parish_df.groupby("DICO")["AREA_KM2"].sum().to_dict()
+
+    # Municipal winter climate via 3-nearest ERA5 synoptic anchors + tropospheric lapse rate (-0.0055 C/m)
+    anc_coords = {
+        "Aveiro": (40.641, -8.654), "Beja": (38.015, -7.863), "Braga": (41.545, -8.426), "Braganca": (41.806, -6.757),
+        "Castelo_Branco": (39.823, -7.493), "Coimbra": (40.203, -8.410), "Covilha_Estrela": (40.280, -7.504),
+        "Evora": (38.571, -7.913), "Faro": (37.019, -7.930), "Funchal_Madeira": (32.667, -16.924),
+        "Guarda": (40.537, -7.268), "Leiria": (39.744, -8.807), "Lisboa": (38.763, -9.128),
+        "Penafiel_Interior": (41.207, -8.285), "Ponta_Delgada_Acores": (37.741, -25.676), "Portalegre": (39.297, -7.428),
+        "Porto_Costa": (41.242, -8.678), "Santarem": (39.236, -8.686), "Setubal": (38.524, -8.888),
+        "Viana_Castelo": (41.693, -8.832), "Vila_Real": (41.300, -7.744), "Viseu": (40.657, -7.914),
+    }
+    con_a = sqlite3.connect(TEMP_SQLITE)
+    anc_df = pd.read_sql_query(
+        "SELECT ancora_sinoptica, altitude_m, date, tmedia_c FROM ancoras_diario_2000_2026 WHERE date >= '2014-01-01' AND date <= '2026-12-27'",
+        con_a,
+    )
+    con_a.close()
+    anc_df["m"] = pd.to_datetime(anc_df["date"]).dt.month
+    anc_djf = anc_df[anc_df["m"].isin([12, 1, 2])].groupby("ancora_sinoptica", as_index=False).agg(
+        wt_c=("tmedia_c", "mean"), elev_a=("altitude_m", "first")
+    )
+    anc_hdd = anc_df.groupby("ancora_sinoptica", as_index=False).agg(
+        hdd18=("tmedia_c", lambda s: float(np.maximum(0.0, 18.0 - s).sum() / (len(s) / 365.25)))
+    )
+    anc_s = anc_djf.merge(anc_hdd, on="ancora_sinoptica")
+    anc_s["lat"] = anc_s["ancora_sinoptica"].map(lambda k: anc_coords[k][0])
+    anc_s["lon"] = anc_s["ancora_sinoptica"].map(lambda k: anc_coords[k][1])
+    anc_s["wt_sea"] = anc_s["wt_c"] + 0.0055 * anc_s["elev_a"]
+
     mun_rows = []
     for dico, m in sorted(muns_308.items()):
         g24 = gini_panel[2024].get(dico)
@@ -818,12 +858,25 @@ def main() -> None:
         bm = bldg_m.get(dico, {})
         sm = sce_m.get(dico, {})
         am = age_m.get(dico, {})
+        la, lo, el = float(m["lat"]), float(m["lon"]), float(m.get("elev_m", 100.0))
+        d2 = (anc_s["lat"].to_numpy() - la) ** 2 + ((anc_s["lon"].to_numpy() - lo) * np.cos(np.radians(la))) ** 2
+        idx3 = np.argsort(d2)[:3]
+        w3 = 1.0 / np.maximum(d2[idx3], 1e-4)
+        wt_m = float(np.sum(w3 * anc_s["wt_sea"].to_numpy()[idx3]) / np.sum(w3)) - 0.0055 * el
+        hdd_m = float(np.sum(w3 * anc_s["hdd18"].to_numpy()[idx3]) / np.sum(w3)) + 2.0 * (el - float(np.sum(w3 * anc_s["elev_a"].to_numpy()[idx3]) / np.sum(w3))) * 0.0055 * 180.0
         row = {
             "dico": dico,
             "municipality": m["name"],
             "uls_primary": m["uls"],
             "macro_region": m["macro"],
-            "pop_2021": float(m["pop"]),
+            "nuts3": m.get("nuts3", ""),
+            "is_mainland": 0 if dico[:2] in ("31", "32", "41", "42", "43", "44", "45", "46", "47", "48", "49") else 1,
+            "pop_2021": float(dico_pop_parish.get(dico, m["pop"])),
+            "pop_ine_latest": float(am.get("pop_ine", dico_pop_parish.get(dico, m["pop"]))),
+            "area_km2": round(float(dico_area_parish.get(dico, 100.0)), 2),
+            "elev_m": round(el, 1),
+            "winter_tmean_c": round(wt_m, 3),
+            "hdd18_yr": round(max(hdd_m, 100.0), 1),
             "gini_2024_pct": g24,
             "median_income_2024_eur": i24,
             "gini_mean_2018_2024_pct": float(np.mean(g_hist)) if g_hist else np.nan,

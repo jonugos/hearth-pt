@@ -539,6 +539,74 @@ def main() -> None:
     assert int(full_df.isna().sum().sum()) == 0, f"Unexpected NaNs:\n{full_df.isna().sum()[full_df.isna().sum() > 0]}"
     full_df.to_csv(PROC_DIR / "uls_41_complete_panel.csv", index=False, encoding="utf-8")
 
+    # 4. Build complete 308-Municipality (Concelho) residence-based mortality panel (Primary Analytical Scale!)
+    print("4. Building complete 308-Municipality (Concelho) residence-based mortality panel...")
+    mun_df = pd.read_csv(PROC_DIR / "municipality_308_panel.csv")
+    mun_df["dico_str"] = mun_df["dico"].astype(str).str.zfill(4)
+    m_rows = []
+    for d in mun_df["dico_str"]:
+        pb = pop_brackets[d]
+        p_tot, p_lt65, p_65_74, p_75_84, p_85p = pb["tot"], pb["lt65"], max(pb["65_74"], 1.0), max(pb["75_84"], 1.0), max(pb["85p"], 1.0)
+
+        def m_cause(cc: str, yrs: List[int]) -> Dict[str, float]:
+            ny = float(len(yrs))
+            dt = sum(data_8206[(y, "T", cc)].get(d, 0.0) for y in yrs) / ny
+            d65 = sum(data_8206[(y, "15", cc)].get(d, 0.0) + data_8206[(y, "16", cc)].get(d, 0.0) for y in yrs) / ny
+            d75 = sum(data_8206[(y, "17", cc)].get(d, 0.0) + data_8206[(y, "18", cc)].get(d, 0.0) for y in yrs) / ny
+            d85 = sum(data_8206[(y, "19", cc)].get(d, 0.0) for y in yrs) / ny
+            dlt = max(0.0, dt - d65 - d75 - d85)
+            crude = 1e5 * dt / max(p_tot, 1.0)
+            asmr = 1e5 * (
+                ESP2013_WEIGHTS["lt65"] * dlt / p_lt65
+                + ESP2013_WEIGHTS["65_74"] * d65 / p_65_74
+                + ESP2013_WEIGHTS["75_84"] * d75 / p_75_84
+                + ESP2013_WEIGHTS["85p"] * d85 / p_85p
+            )
+            var_a = (1e5 ** 2) * (
+                (ESP2013_WEIGHTS["lt65"] / p_lt65) ** 2 * (dlt / ny)
+                + (ESP2013_WEIGHTS["65_74"] / p_65_74) ** 2 * (d65 / ny)
+                + (ESP2013_WEIGHTS["75_84"] / p_75_84) ** 2 * (d75 / ny)
+                + (ESP2013_WEIGHTS["85p"] / p_85p) ** 2 * (d85 / ny)
+            )
+            return {"d": dt, "crude": crude, "asmr": asmr, "se": float(np.sqrt(max(var_a, 1e-8)))}
+
+        mc_nc = m_cause("33", YEARS_NONCOVID)
+        mr_nc = m_cause("37", YEARS_NONCOVID)
+        mk_nc = m_cause("07", YEARS_NONCOVID)
+        mc_f8 = m_cause("33", YEARS_ALL)
+        mr_f8 = m_cause("37", YEARS_ALL)
+        ac_yrs_m = [y for y in YEARS_NONCOVID if y in allcause_by_yr]
+        d_ac = sum(allcause_by_yr[y].get(d, 0.0) for y in ac_yrs_m) / max(len(ac_yrs_m), 1)
+
+        m_rows.append({
+            "dico_str": d,
+            "res_allcause_deaths_yr": round(d_ac, 1),
+            "circ_deaths_yr": round(mc_nc["d"], 1),
+            "resp_deaths_yr": round(mr_nc["d"], 1),
+            "cardioresp_deaths_yr": round(mc_nc["d"] + mr_nc["d"], 1),
+            "cancer_deaths_yr": round(mk_nc["d"], 1),
+            "crude_circ_100k": round(mc_nc["crude"], 2),
+            "crude_resp_100k": round(mr_nc["crude"], 2),
+            "crude_cardioresp_100k": round(mc_nc["crude"] + mr_nc["crude"], 2),
+            "asmr_circ_100k": round(mc_nc["asmr"], 2),
+            "asmr_resp_100k": round(mr_nc["asmr"], 2),
+            "asmr_cardioresp_100k": round(mc_nc["asmr"] + mr_nc["asmr"], 2),
+            "asmr_cardioresp_se_100k": round(float(np.hypot(mc_nc["se"], mr_nc["se"])), 2),
+            "asmr_cancer_negctrl_100k": round(mk_nc["asmr"], 2),
+            "asmr_cardioresp_full8yr_100k": round(mc_f8["asmr"] + mr_f8["asmr"], 2),
+        })
+
+    mun_full = mun_df.merge(pd.DataFrame(m_rows), on="dico_str", how="inner")
+    # NUTS-3 median fill ONLY for the 9 micro-municipalities (<2,600 pop) in full-308 sensitivity
+    nuts3_gini_med = mun_full.groupby("nuts3")["gini_2024_pct"].transform("median").fillna(mun_full["gini_2024_pct"].median())
+    nuts3_inc_med = mun_full.groupby("nuts3")["median_income_2024_eur"].transform("median").fillna(mun_full["median_income_2024_eur"].median())
+    mun_full["gini_full308_pct"] = mun_full["gini_2024_pct"].fillna(nuts3_gini_med)
+    mun_full["median_income_full308_eur"] = mun_full["median_income_2024_eur"].fillna(nuts3_inc_med)
+    # Assign exact income rank (1..299) among complete 2024 IRS municipalities
+    mun_full["mun_income_rank"] = mun_full["median_income_2024_eur"].rank(ascending=True, method="min")
+    mun_full.to_csv(PROC_DIR / "municipality_308_complete_panel.csv", index=False, encoding="utf-8")
+    print(f"   [OK] Built municipality_308_complete_panel.csv (308 municipalities; {int(mun_full['gini_2024_pct'].notna().sum())} native 2024 IRS covering {100.0*mun_full.loc[mun_full['gini_2024_pct'].notna(), 'pop_2021'].sum()/mun_full['pop_2021'].sum():.2f}% of national pop)")
+
     print("\n=== STEP 2 SUMMARY (ALL 41 ULS, ZERO NaNs) ===")
     print(f"  National Residence Cardiorespiratory Deaths/yr : {full_df['cardioresp_deaths_yr'].sum():,.0f} (Circ={full_df['circ_deaths_yr'].sum():,.0f}, Resp={full_df['resp_deaths_yr'].sum():,.0f})")
     print(f"  ULS ASMR_CardioResp (ESP-2013/100k) range      : {full_df['asmr_cardioresp_100k'].min():.1f} to {full_df['asmr_cardioresp_100k'].max():.1f} (median {full_df['asmr_cardioresp_100k'].median():.1f})")
